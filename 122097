@@ -1,0 +1,134 @@
+import { useState } from "react";
+
+export default function Home() {
+  const [input, setInput] = useState("");
+  const [notes, setNotes] = useState("");
+  const [cards, setCards] = useState([]);
+  const [quiz, setQuiz] = useState([]);
+  const [score, setScore] = useState(null);
+
+  const generateNotes = async () => {
+    const res = await fetch("/api/generateNotes", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: input }),
+    });
+    const data = await res.json();
+    setNotes(data.result);
+  };
+
+  const generateFlashcards = async () => {
+    const res = await fetch("/api/generateFlashcards", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: input }),
+    });
+    const data = await res.json();
+    try {
+      setCards(JSON.parse(data.result));
+    } catch {
+      setCards([]);
+    }
+  };
+
+  const generateQuiz = async () => {
+    const res = await fetch("/api/generateQuiz", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: input }),
+    });
+    const data = await res.json();
+    try {
+      setQuiz(JSON.parse(data.result));
+    } catch {
+      setQuiz([]);
+    }
+  };
+
+  const checkAnswers = (answers) => {
+    let correct = 0;
+    answers.forEach((ans, i) => {
+      if (ans === quiz[i].answer) correct++;
+    });
+    setScore(`${correct}/${quiz.length}`);
+  };
+
+  return (
+    <div className="p-8 max-w-3xl mx-auto">
+      <h1 className="text-3xl font-bold mb-6 text-center">📚 AI Study Helper</h1>
+
+      <textarea
+        className="w-full border p-3 rounded mb-4"
+        rows="6"
+        placeholder="Paste your text or notes here..."
+        value={input}
+        onChange={(e) => setInput(e.target.value)}
+      />
+
+      <div className="flex gap-4 mb-6">
+        <button className="px-4 py-2 bg-blue-600 text-white rounded" onClick={generateNotes}>
+          Generate Notes
+        </button>
+        <button className="px-4 py-2 bg-green-600 text-white rounded" onClick={generateFlashcards}>
+          Generate Flashcards
+        </button>
+        <button className="px-4 py-2 bg-purple-600 text-white rounded" onClick={generateQuiz}>
+          Generate Quiz
+        </button>
+      </div>
+
+      {notes && (
+        <div className="mb-6 p-4 border rounded bg-gray-50">
+          <h2 className="font-semibold mb-2">AI Notes:</h2>
+          <p>{notes}</p>
+        </div>
+      )}
+
+      {cards.length > 0 && (
+        <div className="mb-6">
+          <h2 className="font-semibold mb-2">Flashcards:</h2>
+          <div className="grid grid-cols-2 gap-4">
+            {cards.map((card, i) => (
+              <div key={i} className="p-4 border rounded shadow bg-white">
+                <p className="font-bold">Q: {card.question}</p>
+                <p className="mt-2">A: {card.answer}</p>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {quiz.length > 0 && (
+        <div className="mb-6">
+          <h2 className="font-semibold mb-2">Quiz:</h2>
+          {quiz.map((q, i) => (
+            <div key={i} className="p-4 border rounded mb-2">
+              <p className="font-bold">{q.question}</p>
+              {q.options.map((opt, j) => (
+                <div key={j}>
+                  <input
+                    type="radio"
+                    name={`q-${i}`}
+                    value={opt}
+                    onChange={(e) => {
+                      quiz[i].userAnswer = e.target.value;
+                      setQuiz([...quiz]);
+                    }}
+                  />{" "}
+                  {opt}
+                </div>
+              ))}
+            </div>
+          ))}
+          <button
+            onClick={() => checkAnswers(quiz.map((q) => q.userAnswer || ""))}
+            className="mt-2 px-4 py-2 bg-red-600 text-white rounded"
+          >
+            Submit Quiz
+          </button>
+          {score && <p className="mt-2 font-bold">Score: {score}</p>}
+        </div>
+      )}
+    </div>
+  );
+}
